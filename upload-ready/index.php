@@ -72,6 +72,11 @@ function dispatch_action(PDO $pdo, string $action): void
         $stmt->execute([$login, $login, $login]);
         $user = $stmt->fetch();
 
+        if ($user && $user['role'] === 'CARER') {
+            $inactive = $pdo->prepare("SELECT TRIM(COALESCE(inactive_since, '')) != '' FROM carers WHERE id = ?");
+            $inactive->execute([(int) $user['carer_id']]);
+            if ($inactive->fetchColumn() && password_verify($password, $user['password'])) reject_action('Esta conta está inativa. Fale com a coordenação.', 'login');
+        }
         $passwordMatches = $user
             ? password_verify($password, $user['password'])
             : password_verify($password, '$2y$12$Gn69FfU77v5t4TnHSZR5k.5R0107Jwap/QJSGg09C42DcyS.iobzW');
@@ -310,6 +315,25 @@ function dispatch_action(PDO $pdo, string $action): void
         $pdo->commit();
         $_SESSION['flash'] = 'Cliente apagado.';
         redirect('patients');
+    }
+    if ($action === 'set_active') {
+        require_role($operational);
+        $kind = ($_POST['kind'] ?? '') === 'carer' ? 'carer' : 'patient';
+        $page = $kind === 'carer' ? 'carers' : 'patients';
+        $id = (int) $_POST['id'];
+        $active = ($_POST['active'] ?? '') === '1';
+        $stmt = $pdo->prepare('SELECT name FROM ' . ($kind === 'carer' ? 'carers' : 'patients') . ' WHERE id = ?');
+        $stmt->execute([$id]);
+        $name = $stmt->fetchColumn();
+        if ($name === false) reject_action('O registo já não existe.', $page);
+        $pdo->beginTransaction();
+        $cancelled = set_entity_active($pdo, $kind, $id, $active);
+        audit_event($pdo, ($active ? 'reactivate_' : 'inactivate_') . $kind, $id);
+        $pdo->commit();
+        $_SESSION['flash'] = $active
+            ? $name . ' reativad' . ($kind === 'carer' ? 'a' : 'o') . '. Já pode voltar a ser agendad' . ($kind === 'carer' ? 'a' : 'o') . '.'
+            : $name . ' inativad' . ($kind === 'carer' ? 'a' : 'o') . '. Passou para os inativos.' . ($cancelled ? ' ' . $cancelled . ' marcação(ões) futura(s) cancelada(s).' : '');
+        redirect($page);
     }
     if ($action === 'preview_service') {
         require_role($operational);

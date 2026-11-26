@@ -139,7 +139,7 @@ if (! $isCarer) {
         $calendarDays[] = $day->format('Y-m-d');
     }
 }
-$columnCarers = $selectedCarer ? array_values(array_filter($carers, fn ($carer) => (int) $carer['id'] === $selectedCarer)) : $carers;
+$columnCarers = $selectedCarer ? array_values(array_filter($carers, fn ($carer) => (int) $carer['id'] === $selectedCarer)) : array_values(array_filter($carers, 'carer_is_active'));
 usort($columnCarers, fn ($a, $b) => [isset($mapCarers[(int) $a['id']]) ? 0 : 1, $a['name'], $a['id']] <=> [isset($mapCarers[(int) $b['id']]) ? 0 : 1, $b['name'], $b['id']]);
 $carerPages = max(1, (int) ceil(count($columnCarers) / 8));
 $carerPage = max(1, min($carerPages, (int) ($_GET['carer_page'] ?? 1)));

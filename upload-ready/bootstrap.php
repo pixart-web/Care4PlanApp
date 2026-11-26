@@ -275,7 +275,8 @@ function current_user(): ?array
         return null;
     }
 
-    $stmt = db()->prepare('SELECT * FROM users WHERE id = ?');
+    // An inactivated carer loses access straight away.
+    $stmt = db()->prepare("SELECT users.* FROM users LEFT JOIN carers ON carers.id = users.carer_id WHERE users.id = ? AND (users.role != 'CARER' OR TRIM(COALESCE(carers.inactive_since, '')) = '')");
     $stmt->execute([$_SESSION['user_id']]);
     return $stmt->fetch() ?: null;
 }
@@ -365,11 +366,47 @@ function hsl_to_hex(float $h, float $s, float $l): string
     return sprintf('#%02x%02x%02x', (int) round(($r + $m) * 255), (int) round(($g + $m) * 255), (int) round(($b + $m) * 255));
 }
 
-/** A client is active unless the profile says Suspenso or Terminado (empty counts as Ativo). */
+/** A client is active unless the profile says Inativo, Suspenso or Terminado (empty counts as Ativo). */
 function patient_is_active(?string $status): bool
 {
-    return ! in_array(trim((string) $status), ['Suspenso', 'Terminado'], true);
+    return ! in_array(trim((string) $status), ['Inativo', 'Suspenso', 'Terminado'], true);
 }
+
+/** A carer is active until "Inativar" stamps inactive_since. */
+function carer_is_active(array $carer): bool
+{
+    return trim((string) ($carer['inactive_since'] ?? '')) === '';
+}
+
+/**
+ * Inactivate or reactivate a client or carer. Inactivating cancels the future scheduled
+ * services (past and done services stay as history). Returns the number cancelled.
+ */
+function set_entity_active(PDO $pdo, string $kind, int $id, bool $active): int
+{
+    $now = now();
+    if ($kind === 'patient') {
+        $pdo->prepare('UPDATE patients SET status = ?, updated_at = ? WHERE id = ?')->execute([$active ? 'Ativo' : 'Inativo', $now, $id]);
+        $column = 'patient_id';
+    } else {
+        $pdo->prepare('UPDATE carers SET inactive_since = ?, updated_at = ? WHERE id = ?')->execute([$active ? null : $now, $now, $id]);
+        $column = 'carer_id';
+    }
+    if ($active) return 0;
+    $cancel = $pdo->prepare("UPDATE services SET status = 'CANCELLED', updated_at = ? WHERE {$column} = ? AND status = 'SCHEDULED' AND starts_at >= ?");
+    $cancel->execute([$now, $id, $now]);
+    return $cancel->rowCount();
+}
+
+/** Small "Inativar" / "Reativar" button for a client or carer row. */
+function active_toggle_form(string $kind, int $id, string $name, bool $isActive): void
+{
+    $who = $kind === 'carer' ? 'a cuidadora' : 'o cliente';
+    $confirm = $isActive
+        ? 'Inativar ' . $who . ' ' . $name . '? Deixa de aparecer nas escalas e no calendário e as marcações futuras agendadas são canceladas.'
+        : 'Reativar ' . $who . ' ' . $name . '? Volta a aparecer nas escalas.'; ?>
+    <form method="post" class="inline-form" data-confirm="<?= e($confirm) ?>"><input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="set_active"><input type="hidden" name="kind" value="<?= $kind ?>"><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="active" value="<?= $isActive ? '0' : '1' ?>"><button class="btn btn-sm <?= $isActive ? 'btn-secondary btn-inactivate' : 'btn-primary' ?>" type="submit"><i data-lucide="<?= $isActive ? 'user-x' : 'user-check' ?>" aria-hidden="true"></i><?= $isActive ? 'Inativar' : 'Reativar' ?></button></form>
+<?php }
 
 /** Portuguese label for a stored role code (the code itself stays unchanged in the database). */
 function role_label(string $role): string

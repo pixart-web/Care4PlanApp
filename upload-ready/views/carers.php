@@ -25,20 +25,9 @@ layout('Cuidadoras - Care4All', function () use ($carers) { ?>
         </div>
     </section>
 
-    <section class="card list-panel">
-        <div class="list-panel-head">
-            <div>
-                <h2>Lista de cuidadoras</h2>
-                <p class="muted"><?= count($carers) ?> cuidadora<?= count($carers) === 1 ? '' : 's' ?> registada<?= count($carers) === 1 ? '' : 's' ?>.</p>
-            </div>
-        </div>
-
-        <?php if (empty($carers)): ?>
-            <div class="empty-state">
-                <strong>Ainda não existem cuidadoras.</strong>
-                <p class="muted">Clique em Adicionar cuidadora para criar o primeiro registo.</p>
-            </div>
-        <?php else: ?>
+    <?php $activeCarers = array_values(array_filter($carers, 'carer_is_active'));
+    $inactiveCarers = array_values(array_filter($carers, fn ($c) => ! carer_is_active($c)));
+    $renderCarers = function (array $carers, bool $inactive): void { ?>
             <div class="table-wrap desktop-table">
                 <table>
                     <thead>
@@ -49,6 +38,7 @@ layout('Cuidadoras - Care4All', function () use ($carers) { ?>
                         <th>Estado</th>
                         <th>Pocket</th>
                         <th>Cor</th>
+                        <th><span class="sr-only">Ações</span></th>
                     </tr>
                     </thead>
                     <tbody>
@@ -57,9 +47,10 @@ layout('Cuidadoras - Care4All', function () use ($carers) { ?>
                             <td><strong><?php profile_photo_thumb('carer',(int)$carer['id']); ?><?= e($carer['name']) ?></strong></td>
                             <td><?= e($carer['phone']) ?></td>
                             <td><?= e($carer['email']) ?: '-' ?></td>
-                            <td><span class="badge"><?= carer_status((int) $carer['id']) ?></span></td>
+                            <td><span class="badge"><?= $inactive ? 'Inativa desde ' . e(date('d/m/Y', strtotime($carer['inactive_since']))) : carer_status((int) $carer['id']) ?></span></td>
                             <td><?= money(pocket_for_carer((int) $carer['id'])) ?></td>
                             <td><span class="swatch" style="background:<?= e($carer['color_hex']) ?>" title="Cor da cuidadora"></span></td>
+                            <td><?php active_toggle_form('carer', (int) $carer['id'], $carer['name'], !$inactive); ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
@@ -72,14 +63,34 @@ layout('Cuidadoras - Care4All', function () use ($carers) { ?>
                         <strong><?php profile_photo_thumb('carer',(int)$carer['id']); ?><?= e($carer['name']) ?></strong>
                         <div class="mobile-line"><span>Telefone</span><span><?= e($carer['phone']) ?></span></div>
                         <div class="mobile-line"><span>Email</span><span><?= e($carer['email']) ?: '-' ?></span></div>
-                        <div class="mobile-line"><span>Estado</span><span><?= carer_status((int) $carer['id']) ?></span></div>
+                        <div class="mobile-line"><span>Estado</span><span><?= $inactive ? 'Inativa desde ' . e(date('d/m/Y', strtotime($carer['inactive_since']))) : carer_status((int) $carer['id']) ?></span></div>
                         <div class="mobile-line"><span>Pocket</span><span><?= money(pocket_for_carer((int) $carer['id'])) ?></span></div>
                         <div class="mobile-line"><span>Cor</span><span class="swatch" style="background:<?= e($carer['color_hex']) ?>"></span></div>
+                        <?php active_toggle_form('carer', (int) $carer['id'], $carer['name'], !$inactive); ?>
                     </article>
                 <?php endforeach; ?>
             </div>
-        <?php endif; ?>
+    <?php }; ?>
+    <section class="card list-panel">
+        <div class="list-panel-head">
+            <div>
+                <h2>Lista de cuidadoras</h2>
+                <p class="muted"><?= count($activeCarers) ?> cuidadora<?= count($activeCarers) === 1 ? '' : 's' ?> ativa<?= count($activeCarers) === 1 ? '' : 's' ?>.</p>
+            </div>
+        </div>
+
+        <?php if (empty($activeCarers)): ?>
+            <div class="empty-state">
+                <strong>Não existem cuidadoras ativas.</strong>
+                <p class="muted">Clique em Adicionar para criar um registo.</p>
+            </div>
+        <?php else: $renderCarers($activeCarers, false); endif; ?>
     </section>
+    <?php if ($inactiveCarers): ?>
+    <section class="card list-panel inactive-patients"><details><summary class="list-panel-head"><div><h2>Cuidadoras inativas (<?= count($inactiveCarers) ?>)</h2><p class="muted">Não aparecem nas escalas nem no calendário e não conseguem entrar na aplicação. Use Reativar para voltar a agendá-las.</p></div></summary>
+        <?php $renderCarers($inactiveCarers, true); ?>
+    </details></section>
+    <?php endif; ?>
 
     <div class="modal-backdrop" id="add-carer-modal" hidden>
         <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="add-carer-title">

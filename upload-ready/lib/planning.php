@@ -97,9 +97,12 @@ function planning_month(PDO $pdo,array $data): array
     if (!$rows || count($rows)>5000) throw new InvalidArgumentException('Selecione um mês com 1 a 5000 serviços não cancelados.');
     $entries=[]; $unmatched=[];
     $statusOf=$pdo->prepare('SELECT status FROM patients WHERE id=?'); $active=[];
+    $carerOf=$pdo->prepare('SELECT inactive_since FROM carers WHERE id=?'); $carerActive=[];
     foreach ($rows as $row) {
         if (!isset($active[$row['patient_id']])) { $statusOf->execute([$row['patient_id']]); $active[$row['patient_id']]=patient_is_active($statusOf->fetchColumn()?:''); }
         if (!$active[$row['patient_id']]) continue; // Inactive clients are not copied to the next month.
+        if (!isset($carerActive[$row['carer_id']])) { $carerOf->execute([$row['carer_id']]); $carerActive[$row['carer_id']]=carer_is_active($carerOf->fetch()?:[]); }
+        if (!$carerActive[$row['carer_id']]) continue; // Nor are inactive carers.
         $start=scheduling_local_time($row['starts_at']); $end=scheduling_local_time($row['ends_at']);
         $ordinal=intdiv((int)$start->format('j')-1,7);
         $offset=((int)$start->format('N')-(int)$next->format('N')+7)%7+7*$ordinal;

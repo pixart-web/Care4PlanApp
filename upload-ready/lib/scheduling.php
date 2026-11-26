@@ -84,8 +84,17 @@ function scheduling_base_plan(PDO $pdo, array $data): array
         $statusStmt = $pdo->prepare('SELECT status FROM patients WHERE id = ?');
         $statusStmt->execute([(int) $data['patient_id']]);
         if (! patient_is_active($statusStmt->fetchColumn() ?: '')) {
-            throw new InvalidArgumentException('Este cliente está inativo. Reative-o na ficha antes de agendar.');
+            throw new InvalidArgumentException('Este cliente está inativo. Reative-o em Clientes antes de agendar.');
         }
+    }
+    // An inactive carer cannot take new services (editing her past services stays possible).
+    $carerStmt = $pdo->prepare('SELECT * FROM carers WHERE id = ?');
+    $carerStmt->execute([(int) $data['carer_id']]);
+    $carerRow = $carerStmt->fetch();
+    if ($carerRow && ! carer_is_active($carerRow)) {
+        $currentCarer = 0;
+        if ($id) { $currentStmt = $pdo->prepare('SELECT carer_id FROM services WHERE id = ?'); $currentStmt->execute([$id]); $currentCarer = (int) $currentStmt->fetchColumn(); }
+        if ($currentCarer !== (int) $data['carer_id']) throw new InvalidArgumentException('Esta cuidadora está inativa. Reative-a em Cuidadoras antes de agendar.');
     }
     $municipality = scheduling_client_municipality($pdo, (int) $data['patient_id']);
     if ($municipality === '') {

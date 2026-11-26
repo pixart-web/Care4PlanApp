@@ -1,8 +1,8 @@
 <?php
 require_role(['ADMIN', 'EDITOR']);
 $pdo = db();
-$carersCount = (int) $pdo->query('SELECT COUNT(*) FROM carers')->fetchColumn();
-$patientsCount = (int) $pdo->query('SELECT COUNT(*) FROM patients')->fetchColumn();
+$carersCount = (int) $pdo->query("SELECT COUNT(*) FROM carers WHERE TRIM(COALESCE(inactive_since, '')) = ''")->fetchColumn();
+$patientsCount = (int) $pdo->query("SELECT COUNT(*) FROM patients WHERE COALESCE(TRIM(status), '') NOT IN ('Inativo', 'Suspenso', 'Terminado')")->fetchColumn();
 $selectedDate = is_string($_GET['scale_date'] ?? null) ? $_GET['scale_date'] : date('Y-m-d');
 $day = DateTimeImmutable::createFromFormat('!Y-m-d', $selectedDate);
 if (! $day || $day->format('Y-m-d') !== $selectedDate) {

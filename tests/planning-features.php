@@ -94,6 +94,26 @@ test('Inactive clients cannot receive new services',function()use($pdo,$featureD
         rejects(fn()=>scheduling_plan($pdo,array_replace($featureData,['id'=>0,'patient_id'=>$patient])));
     }finally{$pdo->rollBack();}
 });
+test('Inactivating a client or carer cancels only future scheduled services and reactivating restores access',function()use($pdo,$featureData,$patient):void{
+    $pdo->beginTransaction();try{
+        check(!patient_is_active('Inativo'));
+        $carer=(int)$featureData['carer_id'];
+        $insert=$pdo->prepare("INSERT INTO services (patient_id,carer_id,starts_at,ends_at,hourly_rate,status,municipality,created_at,updated_at) VALUES (?,?,?,?,10,?,'Faro',?,?)");
+        $insert->execute([$patient,$carer,'2099-01-05 09:00:00','2099-01-05 10:00:00','SCHEDULED',now(),now()]); $future=(int)$pdo->lastInsertId();
+        $insert->execute([$patient,$carer,'2001-01-05 09:00:00','2001-01-05 10:00:00','DONE',now(),now()]); $past=(int)$pdo->lastInsertId();
+        check(set_entity_active($pdo,'carer',$carer,false)>=1);
+        $status=$pdo->prepare('SELECT status FROM services WHERE id=?');
+        $status->execute([$future]); same('CANCELLED',$status->fetchColumn());
+        $status->execute([$past]); same('DONE',$status->fetchColumn());
+        $row=$pdo->prepare('SELECT * FROM carers WHERE id=?'); $row->execute([$carer]); check(!carer_is_active($row->fetch()));
+        rejects(fn()=>scheduling_plan($pdo,array_replace($featureData,['id'=>0])));
+        same(0,set_entity_active($pdo,'carer',$carer,true));
+        $row->execute([$carer]); check(carer_is_active($row->fetch()));
+        set_entity_active($pdo,'patient',$patient,false);
+        $p=$pdo->prepare('SELECT status FROM patients WHERE id=?'); $p->execute([$patient]); same('Inativo',$p->fetchColumn());
+        set_entity_active($pdo,'patient',$patient,true); $p->execute([$patient]); same('Ativo',$p->fetchColumn());
+    }finally{$pdo->rollBack();}
+});
 test('Reassigning a service uses the new client prices',function()use($pdo,$featureData,$patient):void{
     $pdo->beginTransaction();try{
         $other=(int)$pdo->query('SELECT id FROM patients WHERE id!='.(int)$patient.' LIMIT 1')->fetchColumn();

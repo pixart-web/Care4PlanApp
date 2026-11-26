@@ -53,6 +53,16 @@ document.addEventListener('DOMContentLoaded', () => {
       const place=field('patient_id').selectedOptions[0]?.dataset.municipality;
       if(place)field('municipality').value=place;
     });
+    // "Cuidadora não agendada": open a new service for that client on that day.
+    document.querySelectorAll('[data-unscheduled]').forEach(button=>button.addEventListener('click',()=>{
+      document.getElementById('open-new-service').click();
+      field('patient_id').value=button.dataset.patientId;
+      field('patient_id').dispatchEvent(new Event('change',{bubbles:true}));
+      field('starts_at').value=button.dataset.date+'T09:00';
+      field('ends_at').value=button.dataset.date+'T10:00';
+      field('starts_at').dispatchEvent(new Event('change',{bubbles:true}));
+      field('ends_at').dispatchEvent(new Event('change',{bubbles:true}));
+    }));
     const params=new URLSearchParams(location.search);
     if(params.get('new_service')==='1' && params.get('patient_id')) {
       requestAnimationFrame(()=>{

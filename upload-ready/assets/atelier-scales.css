@@ -207,3 +207,12 @@
 /* Holidays */
 .patient-calendar th.is-holiday,.patient-calendar td.is-holiday,.fc .is-holiday{background:#fdf1e7}.holiday-tag{display:inline-block;margin-top:2px;padding:0 5px;border-radius:4px;background:#b4532a;color:#fff;font-size:10px;font-style:normal;font-weight:700;letter-spacing:.04em;line-height:16px}
 #service-actions .btn-row{align-items:flex-start}
+
+/* "Cuidadora não agendada": active client with nobody booked on that day. */
+.unscheduled-alert{display:flex;align-items:center;gap:4px;width:100%;min-height:28px;margin:0;padding:3px 6px;border:1px solid #d14343;border-radius:6px;background:#fdeaea;color:#a51d1d;font:600 11px/1.2 inherit;font-family:inherit;text-align:left;cursor:pointer;animation:unscheduled-blink 1.2s ease-in-out infinite}
+.unscheduled-alert svg{width:13px;height:13px;flex:none}
+.unscheduled-alert:hover,.unscheduled-alert:focus-visible{animation:none;background:#d14343;color:#fff;outline:none}
+#scales-desktop-calendar[data-period="month"] .unscheduled-alert span{display:none}
+#scales-desktop-calendar[data-period="month"] .unscheduled-alert{justify-content:center;padding:3px}
+@keyframes unscheduled-blink{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.unscheduled-alert{animation:none}}

@@ -169,15 +169,15 @@ function validate_request_shape(): void
             if (in_array($key, ['id', 'patient_id', 'carer_id'], true) && $value !== '' && filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) $invalid();
         }
     }
-    if (isset($_POST['action']) && !in_array($_POST['action'], ['login', 'logout', 'save_carer', 'delete_carer', 'save_patient', 'delete_patient', 'preview_service', 'save_service', 'cancel_service', 'delete_service', 'done_service', 'undo_service', 'change_password', 'save_profile', 'save_report', 'mark_report_read', 'reply_report', 'delete_report', 'save_user', 'delete_user'], true)) $invalid();
-    if (in_array($_POST['action'] ?? '', ['delete_carer', 'delete_patient', 'delete_user', 'cancel_service', 'delete_service', 'done_service', 'undo_service', 'mark_report_read', 'reply_report', 'delete_report'], true) && (int) ($_POST['id'] ?? 0) <= 0) $invalid();
+    if (isset($_POST['action']) && !in_array($_POST['action'], ['login', 'logout', 'save_carer', 'delete_carer', 'save_patient', 'delete_patient', 'set_active', 'preview_service', 'save_service', 'cancel_service', 'delete_service', 'done_service', 'undo_service', 'change_password', 'save_profile', 'save_report', 'mark_report_read', 'reply_report', 'delete_report', 'save_user', 'delete_user'], true)) $invalid();
+    if (in_array($_POST['action'] ?? '', ['delete_carer', 'delete_patient', 'set_active', 'delete_user', 'cancel_service', 'delete_service', 'done_service', 'undo_service', 'mark_report_read', 'reply_report', 'delete_report'], true) && (int) ($_POST['id'] ?? 0) <= 0) $invalid();
 }
 
 function validate_action(PDO $pdo, string $action, array $user): void
 {
     // Omitted optional password means no password change when editing.
     $_POST['password'] ??= '';
-    if (in_array($action, ['save_carer', 'save_patient', 'save_service', 'preview_service', 'cancel_service'], true)) require_role(['ADMIN', 'EDITOR']);
+    if (in_array($action, ['save_carer', 'save_patient', 'set_active', 'save_service', 'preview_service', 'cancel_service'], true)) require_role(['ADMIN', 'EDITOR']);
     if (in_array($action, ['save_user', 'delete_user'], true)) require_role(['ADMIN']);
     if ($action === 'save_profile') require_role(['CARER']);
     if ($action === 'save_profile' && (!isset($_POST['age'], $_POST['phone'], $_POST['email']))) {

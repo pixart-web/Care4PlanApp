@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 function profiles_migrate(PDO $pdo): void
 {
-    foreach (['carers' => ['birth_date'=>'TEXT NULL','hourly_rate_weekday'=>'REAL NULL','hourly_rate_special'=>'REAL NULL'],
+    foreach (['carers' => ['birth_date'=>'TEXT NULL','hourly_rate_weekday'=>'REAL NULL','hourly_rate_special'=>'REAL NULL','inactive_since'=>'TEXT NULL'],
         'patients' => ['house_key'=>'TEXT NULL','municipality'=>'TEXT NULL','client_special_rate'=>'REAL NULL','technical_aids'=>'TEXT NULL'],
         'services' => ['hourly_rate_special'=>'REAL NULL','client_rate_snapshot'=>'REAL NULL','client_special_snapshot'=>'REAL NULL','series_key'=>'TEXT NULL']] as $table=>$columns) {
         foreach ($columns as $column=>$definition) ensure_column($pdo,$table,$column,$definition);
@@ -80,7 +80,7 @@ function profile_photo_thumb(string $kind,int $id): void
 function profile_birthdays(PDO $pdo,?string $today=null): array
 {
     $today??=date('Y-m-d');
-    $stmt=$pdo->prepare("SELECT id,name,'Cuidadora' AS kind FROM carers WHERE substr(birth_date,6,5)=? UNION ALL SELECT id,name,'Cliente' AS kind FROM patients WHERE substr(birth_date,6,5)=? ORDER BY name");
+    $stmt=$pdo->prepare("SELECT id,name,'Cuidadora' AS kind FROM carers WHERE substr(birth_date,6,5)=? AND TRIM(COALESCE(inactive_since,''))='' UNION ALL SELECT id,name,'Cliente' AS kind FROM patients WHERE substr(birth_date,6,5)=? AND COALESCE(TRIM(status),'') NOT IN ('Inativo','Suspenso','Terminado') ORDER BY name");
     $stmt->execute([substr($today,5),substr($today,5)]); return $stmt->fetchAll();
 }
 

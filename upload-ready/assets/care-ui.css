@@ -97,3 +97,11 @@ body.atelier-app, body.atelier-login { font-family:"Segoe UI",Arial,sans-serif; 
 .inactive-patients summary h2::after { content:' ▾'; font-size:.8em; color:var(--muted,#61716a); }
 .inactive-patients details[open] summary h2::after { content:' ▴'; }
 .inactive-patients details[open] summary { margin-bottom:12px; }
+
+/* Inativar / Reativar */
+.inline-form{display:inline-flex;margin:0}
+.btn.btn-sm{white-space:nowrap;flex:none;min-height:32px;padding:4px 10px;font-size:13px;gap:6px}
+.btn.btn-sm svg{width:15px;height:15px}
+.btn-inactivate{color:#a51d1d}
+.mobile-item .inline-form{margin-top:8px}
+.desktop-table .badge{white-space:nowrap}

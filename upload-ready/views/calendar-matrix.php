@@ -10,11 +10,15 @@ foreach ($servicesByDate as $date => $services) {
         $matrixServices[$rowId][$date][]=$service;
     }
 }
+// Active clients with no carer on a day (today onwards) get a "Cuidadora não agendada" alert.
+// Only without carer/status/search filters, where an empty cell really means nobody is booked.
+$unscheduledPatients = [];
 if (!$rowByCarer && !$selectedStatus && !$search) {
     foreach ($patients as $patient) {
         if (!patient_is_active($patient['status'] ?? '')) continue;
+        if (!$selectedCarer) $unscheduledPatients[(int)$patient['id']] = true;
         if ((!$selectedPatient || $selectedPatient === (int)$patient['id']) && ($selectedMunicipality === 'all' || ($selectedMunicipality === '__unassigned' ? empty($patient['municipality']) : ($patient['municipality'] ?? '') === $selectedMunicipality))) $matrixPatients[$patient['id']] = $patient['name'];
     }
 }
-if($rowByCarer && !$selectedStatus && !$search)foreach($carers as $carer)if(!$selectedCarer || $selectedCarer===(int)$carer['id'])$matrixPatients[$carer['id']]=$carer['name'];
+if($rowByCarer && !$selectedStatus && !$search)foreach($carers as $carer)if(carer_is_active($carer) && (!$selectedCarer || $selectedCarer===(int)$carer['id']))$matrixPatients[$carer['id']]=$carer['name'];
 asort($matrixPatients, SORT_NATURAL | SORT_FLAG_CASE);
