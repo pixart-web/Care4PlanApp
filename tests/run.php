@@ -206,6 +206,7 @@ require __DIR__ . '/planning-features.php';
 require __DIR__ . '/technical.php';
 require __DIR__ . '/http.php';
 require __DIR__ . '/backup.php';
+require __DIR__ . '/backups-app.php';
 echo "RESULT $passed passed, $failed failed\n";
 session_write_close();
 $pdo = null;

@@ -169,7 +169,7 @@ function validate_request_shape(): void
             if (in_array($key, ['id', 'patient_id', 'carer_id'], true) && $value !== '' && filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) $invalid();
         }
     }
-    if (isset($_POST['action']) && !in_array($_POST['action'], ['login', 'logout', 'save_carer', 'delete_carer', 'save_patient', 'delete_patient', 'set_active', 'preview_service', 'save_service', 'cancel_service', 'delete_service', 'done_service', 'undo_service', 'change_password', 'save_profile', 'save_report', 'mark_report_read', 'reply_report', 'delete_report', 'save_user', 'delete_user'], true)) $invalid();
+    if (isset($_POST['action']) && !in_array($_POST['action'], ['login', 'logout', 'save_carer', 'delete_carer', 'save_patient', 'delete_patient', 'set_active', 'preview_service', 'save_service', 'cancel_service', 'delete_service', 'done_service', 'undo_service', 'change_password', 'save_profile', 'save_report', 'mark_report_read', 'reply_report', 'delete_report', 'save_user', 'delete_user', 'create_backup', 'restore_backup', 'restore_upload', 'delete_backup'], true)) $invalid();
     if (in_array($_POST['action'] ?? '', ['delete_carer', 'delete_patient', 'set_active', 'delete_user', 'cancel_service', 'delete_service', 'done_service', 'undo_service', 'mark_report_read', 'reply_report', 'delete_report'], true) && (int) ($_POST['id'] ?? 0) <= 0) $invalid();
 }
 

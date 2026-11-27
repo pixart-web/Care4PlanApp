@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/events.php';
 require_once __DIR__ . '/lib/weather.php';
+require_once __DIR__ . '/lib/backups.php';
 
 verify_csrf();
 validate_request_shape();
@@ -39,6 +40,13 @@ if ($page === 'api.pair-services') {
 
 if ($page === 'api.weather') {
     weather_api();
+}
+
+if ($page === 'backup.download') {
+    require_role(['ADMIN']);
+    $file = is_string($_GET['file'] ?? null) ? $_GET['file'] : '';
+    audit_event(db(), 'download_backup');
+    backup_download($file);
 }
 
 route($page);
@@ -335,6 +343,52 @@ function dispatch_action(PDO $pdo, string $action): void
             : $name . ' inativad' . ($kind === 'carer' ? 'a' : 'o') . '. Passou para os inativos.' . ($cancelled ? ' ' . $cancelled . ' marcação(ões) futura(s) cancelada(s).' : '');
         redirect($page);
     }
+    if (in_array($action, ['create_backup', 'restore_backup', 'restore_upload', 'delete_backup'], true)) {
+        $admin = require_role(['ADMIN']);
+        try {
+            if ($action === 'create_backup') {
+                $name = backup_create('manual');
+                audit_event($pdo, $action);
+                $_SESSION['flash'] = 'Cópia de segurança criada: ' . $name . '. Descarregue-a para a guardar também fora do servidor.';
+                redirect('settings');
+            }
+            $file = is_string($_POST['file'] ?? null) ? $_POST['file'] : '';
+            if ($action === 'delete_backup') {
+                if (! backup_valid_name($file) || ! is_file(backup_dir() . '/' . $file)) reject_action('Cópia não encontrada.', 'settings');
+                unlink(backup_dir() . '/' . $file);
+                audit_event($pdo, $action);
+                $_SESSION['flash'] = 'Cópia apagada.';
+                redirect('settings');
+            }
+            if (trim((string) ($_POST['confirm_word'] ?? '')) !== 'RESTAURAR') reject_action('Para restaurar, escreva RESTAURAR na caixa de confirmação.', 'settings');
+            if ($action === 'restore_backup') {
+                if (! backup_valid_name($file) || ! is_file(backup_dir() . '/' . $file)) reject_action('Cópia não encontrada.', 'settings');
+                $source = backup_dir() . '/' . $file;
+                $label = $file;
+            } else {
+                $upload = $_FILES['backup_file'] ?? [];
+                if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || ! is_uploaded_file((string) ($upload['tmp_name'] ?? ''))) {
+                    reject_action('Escolha o ficheiro da cópia (.sqlite) a restaurar. Se o ficheiro for grande, pode exceder o limite de envio do servidor.', 'settings');
+                }
+                $source = (string) $upload['tmp_name'];
+                $label = 'ficheiro enviado';
+            }
+            $safety = backup_restore_file($source);
+        } catch (InvalidArgumentException|RuntimeException $error) {
+            reject_action($error->getMessage(), 'settings');
+        }
+        // Stay signed in only if the same administrator exists in the restored data.
+        $same = $pdo->prepare("SELECT 1 FROM users WHERE id = ? AND username = ? AND role = 'ADMIN'");
+        $same->execute([(int) $admin['id'], $admin['username']]);
+        audit_event($pdo, 'restore_backup');
+        if (! $same->fetchColumn()) {
+            session_regenerate_id(true);
+            $_SESSION = ['flash_error' => 'Dados restaurados a partir de ' . $label . '. Entre novamente.'];
+            redirect('login');
+        }
+        $_SESSION['flash'] = 'Dados restaurados a partir de ' . $label . '. Os dados que existiam antes ficaram guardados na cópia ' . $safety . '.';
+        redirect('settings');
+    }
     if ($action === 'preview_service') {
         require_role($operational);
         $result = scheduling_preview($pdo, $_POST);
@@ -609,6 +663,7 @@ function route(string $page): void
     }
 
     $user = require_auth();
+    backup_auto_if_due();
     if ($page === 'dashboard') {
         require __DIR__ . ($user['role'] === 'CARER' ? '/views/carer-dashboard.php' : '/views/dashboard.php');
         return;

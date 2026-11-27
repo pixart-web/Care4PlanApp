@@ -21,3 +21,4 @@ yarn-error.log
 *.backup.sqlite
 /Care4All-atualizacao-*.zip
 /Care4All-atualizacao-*/
+/upload-ready/data/backups/

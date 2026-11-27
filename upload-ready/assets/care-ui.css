@@ -105,3 +105,13 @@ body.atelier-app, body.atelier-login { font-family:"Segoe UI",Arial,sans-serif; 
 .btn-inactivate{color:#a51d1d}
 .mobile-item .inline-form{margin-top:8px}
 .desktop-table .badge{white-space:nowrap}
+/* Cópias de segurança */
+.backups-panel .list-panel-head{gap:16px;flex-wrap:wrap}
+.atelier-app .backups-panel{max-width:900px}
+.backup-note{display:flex;gap:8px;align-items:flex-start;margin:16px 22px;padding:10px 12px;border-radius:8px;background:#f3f0e6;color:#4a463a;font-size:14px}
+.backup-note svg{width:18px;height:18px;flex:none;margin-top:1px}
+.backup-actions{gap:6px;flex-wrap:wrap}
+.backup-upload{align-items:end;padding:20px 22px 22px}
+.backups-panel .empty-state{margin:0 22px 22px}
+@media(max-width:600px){.backup-note{margin:14px 18px}.backup-upload{padding:18px}}
+@media(max-width:600px){.backups-panel table,.backups-panel tbody,.backups-panel tr,.backups-panel td{display:block;width:auto;min-width:0}.backups-panel thead{display:none}.backups-panel tr{padding:12px 18px;border-bottom:1px solid var(--line)}.backups-panel td{padding:3px 0;border:0}.backups-panel .table-wrap{overflow:visible}}
