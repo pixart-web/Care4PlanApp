@@ -10,7 +10,7 @@ foreach ($servicesByDate as $date => $services) {
         $matrixServices[$rowId][$date][]=$service;
     }
 }
-// Active clients with no carer on a day (today onwards) get a "Cuidadora não agendada" alert.
+// Active clients stay listed even without services; an empty day (today onwards) can be clicked to schedule.
 // Only without carer/status/search filters, where an empty cell really means nobody is booked.
 $unscheduledPatients = [];
 if (!$rowByCarer && !$selectedStatus && !$search) {

@@ -221,3 +221,8 @@
 .planning-workspace .patient-calendar .service-chip.no-carer svg{width:13px;height:13px;flex:none}
 .planning-workspace .patient-calendar .service-chip.no-carer:hover,.planning-workspace .patient-calendar .service-chip.no-carer:focus-visible{animation:none;background:#f8d4d4}
 @media (prefers-reduced-motion:reduce){.planning-workspace .patient-calendar .service-chip.no-carer{animation:none}}
+/* Empty day: quiet, no warning. Hover/focus reveals "+" to schedule that client on that day. */
+.empty-day-add{display:flex;align-items:center;justify-content:center;width:100%;min-height:28px;margin:0;padding:0;border:0;border-radius:6px;background:transparent;color:#a3aea8;font:inherit;cursor:pointer}
+.empty-day-add:hover,.empty-day-add:focus-visible{background:#eef3f0;color:#183A32;outline:none}
+.empty-day-add:hover span,.empty-day-add:focus-visible span{display:none}
+.empty-day-add:hover::after,.empty-day-add:focus-visible::after{content:"+";font-weight:600}
