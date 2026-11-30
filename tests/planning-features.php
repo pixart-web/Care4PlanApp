@@ -147,3 +147,47 @@ test('Replacing a carer affects only selected and later series dates',function()
     $result=scheduling_commit($pdo,$change);same(2,$result['updated_count']);
     same((int)$carer,(int)$pdo->query('SELECT carer_id FROM services WHERE id='.(int)$created['service_ids'][0])->fetchColumn());
 });
+test('A service can be scheduled without a carer and assigned later',function()use($pdo,$featureData,$carer):void{
+    check(scheduling_unassigned_supported($pdo));
+    $slot=array_replace($featureData,['carer_id'=>'','starts_at'=>'2037-02-02T09:00','ends_at'=>'2037-02-02T10:00','recurrence_mode'=>'dates','recurrence_dates'=>['2037-02-04'],'idempotency_key'=>bin2hex(random_bytes(16))]);
+    $created=scheduling_commit($pdo,$slot);check($created['valid']);same(2,$created['created_count']);
+    $row=$pdo->prepare('SELECT carer_id,status FROM services WHERE id=?');$row->execute([$created['service_ids'][0]]);$saved=$row->fetch();
+    same(null,$saved['carer_id']);same('SCHEDULED',$saved['status']);
+    // Two unassigned services at the same time are not a carer conflict.
+    $again=scheduling_commit($pdo,array_replace($slot,['recurrence_mode'=>'none','recurrence_dates'=>[],'idempotency_key'=>bin2hex(random_bytes(16))]));check($again['valid']);
+    same(2,count(planning_series($pdo,$pdo->query('SELECT * FROM services WHERE id='.(int)$created['service_ids'][0])->fetch())));
+    $assign=array_replace($slot,['id'=>$created['service_ids'][0],'carer_id'=>(string)$carer,'recurrence_mode'=>'none','edit_series'=>'future','idempotency_key'=>bin2hex(random_bytes(16))]);
+    $result=scheduling_commit($pdo,$assign);check($result['valid']);same(2,$result['updated_count']);
+    foreach($created['service_ids'] as $id){$row->execute([$id]);same((int)$carer,(int)$row->fetch()['carer_id']);}
+    rejects(fn()=>scheduling_plan($pdo,array_replace($slot,['carer_id'=>'abc'])));
+    rejects(fn()=>scheduling_plan($pdo,array_replace($slot,['carer_id'=>'999999'])));
+});
+test('Existing databases are migrated so services may have no carer, keeping every row, id and trigger',function():void{
+    $file=sys_get_temp_dir().'/care4all-unassigned-'.bin2hex(random_bytes(4)).'.sqlite';
+    try{
+        $old=new PDO('sqlite:'.$file,null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+        $old->exec("PRAGMA foreign_keys=ON;
+            CREATE TABLE patients(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL);
+            CREATE TABLE carers(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL);
+            CREATE TABLE services (id INTEGER PRIMARY KEY AUTOINCREMENT, patient_id INTEGER NOT NULL, carer_id INTEGER NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, hourly_rate REAL NOT NULL, status TEXT NOT NULL DEFAULT 'SCHEDULED' CHECK(status IN ('SCHEDULED','DONE','CANCELLED')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(carer_id, starts_at), FOREIGN KEY(patient_id) REFERENCES patients(id) ON DELETE CASCADE, FOREIGN KEY(carer_id) REFERENCES carers(id) ON DELETE CASCADE);
+            ALTER TABLE services ADD COLUMN municipality TEXT NULL;
+            CREATE INDEX idx_services_calendar ON services(starts_at, ends_at);
+            CREATE TRIGGER preserve_carer_history BEFORE DELETE ON carers WHEN EXISTS(SELECT 1 FROM services WHERE carer_id = OLD.id) BEGIN SELECT RAISE(ABORT, 'Associated history must be preserved'); END;
+            INSERT INTO patients(name) VALUES('P'); INSERT INTO carers(name) VALUES('C');
+            INSERT INTO services(patient_id,carer_id,starts_at,ends_at,hourly_rate,created_at,updated_at,municipality) VALUES(1,1,'2030-01-01 09:00:00','2030-01-01 10:00:00',5,'x','x','Faro'),(1,1,'2030-01-02 09:00:00','2030-01-02 10:00:00',5,'x','x','Lagos'),(1,1,'2030-01-03 09:00:00','2030-01-03 10:00:00',5,'x','x',NULL);
+            DELETE FROM services WHERE id=3;");
+        check(!scheduling_unassigned_supported($old));
+        scheduling_allow_unassigned($old);
+        check(scheduling_unassigned_supported($old));
+        same([['id'=>1,'municipality'=>'Faro'],['id'=>2,'municipality'=>'Lagos']],$old->query('SELECT id,municipality FROM services ORDER BY id')->fetchAll());
+        same(1,(int)$old->query("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_services_calendar'")->fetchColumn());
+        same(1,(int)$old->query('PRAGMA foreign_keys')->fetchColumn());
+        $old->exec("INSERT INTO services(patient_id,carer_id,starts_at,ends_at,hourly_rate,created_at,updated_at) VALUES(1,NULL,'2030-01-05 09:00:00','2030-01-05 10:00:00',5,'x','x')");
+        same(4,(int)$old->lastInsertId()); // id 3 belonged to a deleted service and is not reused
+        rejects(fn()=>$old->exec('DELETE FROM carers WHERE id=1')); // history trigger still active
+        rejects(fn()=>$old->exec("INSERT INTO services(patient_id,carer_id,starts_at,ends_at,hourly_rate,created_at,updated_at) VALUES(1,77,'2030-01-06 09:00:00','2030-01-06 10:00:00',5,'x','x')")); // foreign key still enforced
+        scheduling_allow_unassigned($old); // idempotent
+        same(3,(int)$old->query('SELECT COUNT(*) FROM services')->fetchColumn());
+        $old=null;
+    }finally{foreach(['','-wal','-shm','-journal'] as $s) @unlink($file.$s);}
+});

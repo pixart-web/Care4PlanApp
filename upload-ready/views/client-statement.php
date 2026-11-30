@@ -6,7 +6,7 @@ $clientQuery = db()->prepare('SELECT id,name,client_hourly_rate,client_special_r
 $clientQuery->execute([(int)($report['input']['client'] ?? 0)]);
 $client = $clientQuery->fetch();
 if (!$client) { http_response_code(404); exit('Cliente não encontrado.'); }
-$query = db()->prepare("SELECT s.*, c.name AS carer FROM services s JOIN carers c ON c.id=s.carer_id
+$query = db()->prepare("SELECT s.*, COALESCE(c.name, 'Sem cuidadora') AS carer FROM services s LEFT JOIN carers c ON c.id=s.carer_id
     WHERE s.patient_id=? AND (s.status='DONE' OR (s.status='SCHEDULED' AND s.ends_at<=?)) AND s.starts_at>=? AND s.starts_at<? ORDER BY s.starts_at,c.name");
 // Carers often skip "Concluir": past scheduled services count as provided; future ones are left out.
 $query->execute([$client['id'], now(), $from->format('Y-m-d'), $to->format('Y-m-d')]);

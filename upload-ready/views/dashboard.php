@@ -55,7 +55,7 @@ foreach ($dayServices as $index => $first) {
     for ($next = $index + 1, $count = count($dayServices); $next < $count; $next++) {
         $second = $dayServices[$next];
         if ($second['starts_at'] >= $first['ends_at']) break;
-        if ($second['status'] === 'CANCELLED' || $first['carer_id'] !== $second['carer_id']) continue;
+        if ($second['status'] === 'CANCELLED' || $first['carer_id'] === null || $first['carer_id'] !== $second['carer_id']) continue;
         $filter = $selectedMunicipality === '__unassigned' ? '' : $selectedMunicipality;
         if ($selectedMunicipality !== '' && trim((string) $first['municipality']) !== $filter && trim((string) $second['municipality']) !== $filter) continue;
         $conflicts[] = [$first, $second];

@@ -445,7 +445,7 @@ function dispatch_action(PDO $pdo, string $action): void
                 $targets = [];
                 if ($ids) {
                     $placeholders = implode(',', array_fill(0, count($ids), '?'));
-                    $pick = $pdo->prepare("SELECT * FROM services WHERE id IN ({$placeholders}) AND carer_id = ? AND patient_id = ? AND status = 'SCHEDULED'");
+                    $pick = $pdo->prepare("SELECT * FROM services WHERE id IN ({$placeholders}) AND carer_id IS ? AND patient_id = ? AND status = 'SCHEDULED'");
                     $pick->execute([...$ids, $service['carer_id'], $service['patient_id']]);
                     $targets = $pick->fetchAll();
                 }

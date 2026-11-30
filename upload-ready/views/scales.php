@@ -83,11 +83,11 @@ if (! $isCarer) {
     require_role(['ADMIN', 'EDITOR']);
     $periodStart = $periodStartDate->format('Y-m-d') . ' 00:00:00';
     $periodEnd = (clone $periodEndDate)->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
-    $sql = "SELECT services.*, patients.name AS patient_name, patients.address, carers.name AS carer_name, carers.color_hex,
+    $sql = "SELECT services.*, patients.name AS patient_name, patients.address, COALESCE(carers.name, 'Sem cuidadora') AS carer_name, carers.color_hex,
         EXISTS(SELECT 1 FROM services AS other WHERE other.id != services.id AND other.carer_id = services.carer_id AND other.status != 'CANCELLED' AND services.status != 'CANCELLED' AND other.starts_at < services.ends_at AND other.ends_at > services.starts_at) AS has_conflict
         FROM services
         JOIN patients ON patients.id = services.patient_id
-        JOIN carers ON carers.id = services.carer_id
+        LEFT JOIN carers ON carers.id = services.carer_id
         WHERE services.status != 'CANCELLED' AND services.starts_at < ? AND services.ends_at > ?";
     $params = [$periodEnd, $periodStart];
     if ($selectedMunicipality === '__unassigned') {
@@ -101,7 +101,7 @@ if (! $isCarer) {
         $params[] = $selectedStatus;
     }
     if ($search !== '') {
-        $sql .= " AND (patients.name LIKE ? ESCAPE '\\' OR carers.name LIKE ? ESCAPE '\\' OR COALESCE(services.observations, '') LIKE ? ESCAPE '\\')";
+        $sql .= " AND (patients.name LIKE ? ESCAPE '\\' OR COALESCE(carers.name, 'Sem cuidadora') LIKE ? ESCAPE '\\' OR COALESCE(services.observations, '') LIKE ? ESCAPE '\\')";
         $term = '%' . strtr($search, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
         array_push($params, $term, $term, $term);
     }
@@ -130,7 +130,7 @@ if (! $isCarer) {
                 $servicesByDate[$day->format('Y-m-d')][] = $service;
             }
         }
-        if (! isset($mapCarers[$carerId])) {
+        if ($carerId && ! isset($mapCarers[$carerId])) {
             $mapCarers[$carerId] = ['id' => $carerId, 'name' => $service['carer_name'], 'color_hex' => $service['color_hex']];
         }
     }
@@ -156,10 +156,11 @@ require __DIR__ . '/scales-workspace.php';
 
 function render_service_chip(array $service, string $selectedMunicipality, bool $unused = false, int $visibleMinutes = 1440): void {
     $description = $service['patient_name'] . ', ' . $service['carer_name'] . ', ' . $service['starts_at'] . ' - ' . $service['ends_at'];
+    $noCarer = empty($service['carer_id']);
     $geometry = $unused ? 'height:100%;min-height:0;overflow:hidden;width:100%;margin:0;padding:0 4px;border-top:0;border-bottom:0;font-size:12px' : '';
     ?>
-    <button class="service-chip status-<?= strtolower(e($service['status'])) ?> <?= !empty($service['has_conflict']) ? 'has-conflict' : '' ?>" style="--chip-color: <?= e(preg_match('/^#[0-9a-f]{6}$/i', $service['color_hex'] ?? '') ? $service['color_hex'] : '#183A32') ?>;<?= $geometry ?>" type="button" title="<?= e($description) ?>" aria-label="<?= e($description) ?>" data-service-id="<?= $service['id'] ?>" data-patient-id="<?= $service['patient_id'] ?>" data-carer-id="<?= $service['carer_id'] ?>" data-starts-at="<?= e(date_input($service['starts_at'])) ?>" data-ends-at="<?= e(date_input($service['ends_at'])) ?>" data-hourly-rate="<?= e((string)(float)$service['hourly_rate']) ?>" data-hourly-rate-special="<?= e((string)($service['hourly_rate_special']??'')) ?>" data-pocket-value="<?= e((string)service_pocket_value($service)) ?>" data-observations="<?= e($service['observations'] ?? '') ?>" data-municipality="<?= e($service['municipality'] ?? '') ?>" data-patient-name="<?= e($service['patient_name']) ?>" data-carer-name="<?= e($service['carer_name']) ?>" data-status="<?= e($service['status']) ?>" data-has-conflict="<?= !empty($service['has_conflict']) ? '1' : '0' ?>">
-        <span class="matrix-service-label"><?= e($service['_display_time'] ?? (date('H:i', strtotime($service['starts_at'])) . '–' . date('H:i', strtotime($service['ends_at'])))) ?> - <?= e($service['_display_person'] ?? $service['carer_name']) ?></span>
+    <button class="service-chip status-<?= strtolower(e($service['status'])) ?> <?= !empty($service['has_conflict']) ? 'has-conflict' : '' ?><?= $noCarer && $service['status'] === 'SCHEDULED' ? ' no-carer' : '' ?>" style="--chip-color: <?= e(preg_match('/^#[0-9a-f]{6}$/i', $service['color_hex'] ?? '') ? $service['color_hex'] : '#183A32') ?>;<?= $geometry ?>" type="button" title="<?= e($description) ?>" aria-label="<?= e($description) ?>" data-service-id="<?= $service['id'] ?>" data-patient-id="<?= $service['patient_id'] ?>" data-carer-id="<?= (int) $service['carer_id'] ?: '' ?>" data-starts-at="<?= e(date_input($service['starts_at'])) ?>" data-ends-at="<?= e(date_input($service['ends_at'])) ?>" data-hourly-rate="<?= e((string)(float)$service['hourly_rate']) ?>" data-hourly-rate-special="<?= e((string)($service['hourly_rate_special']??'')) ?>" data-pocket-value="<?= e((string)service_pocket_value($service)) ?>" data-observations="<?= e($service['observations'] ?? '') ?>" data-municipality="<?= e($service['municipality'] ?? '') ?>" data-patient-name="<?= e($service['patient_name']) ?>" data-carer-name="<?= e($service['carer_name']) ?>" data-status="<?= e($service['status']) ?>" data-has-conflict="<?= !empty($service['has_conflict']) ? '1' : '0' ?>">
+        <?php if ($noCarer && $service['status'] === 'SCHEDULED'): ?><i data-lucide="triangle-alert" aria-hidden="true"></i><?php endif; ?><span class="matrix-service-label"><?= e($service['_display_time'] ?? (date('H:i', strtotime($service['starts_at'])) . '–' . date('H:i', strtotime($service['ends_at'])))) ?> - <?= e($service['_display_person'] ?? $service['carer_name']) ?></span>
         <?php if ($service['status'] === 'CANCELLED'): ?><span class="sr-only">Cancelado</span><?php endif; ?>
     </button>
 <?php }

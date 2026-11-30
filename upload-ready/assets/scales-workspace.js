@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const end = new Date(field('ends_at').value);
     document.getElementById('service-pocket-preview').textContent = money(window.carePocketEstimate ? window.carePocketEstimate(field('starts_at').value, field('ends_at').value, rate, field('hourly_rate_special').value) : Math.max(0, (end-start)/3600000)*rate);
     for (const [name, selector] of [['patient_id', '[data-preview-patient]'], ['carer_id', '[data-preview-carer]'], ['municipality', '[data-preview-municipality]']]) {
-      form.querySelector(selector).textContent = field(name).value ? field(name).selectedOptions[0].textContent : 'Por selecionar';
+      form.querySelector(selector).textContent = field(name).value ? field(name).selectedOptions[0].textContent : (name === 'carer_id' ? 'Sem cuidadora' : 'Por selecionar');
     }
   }
   function clearService() {

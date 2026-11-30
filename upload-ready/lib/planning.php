@@ -4,7 +4,7 @@ declare(strict_types=1);
 function planning_prices(PDO $pdo,array $item): array
 {
     $stmt=$pdo->prepare('SELECT client_hourly_rate,client_special_rate FROM patients WHERE id=?'); $stmt->execute([$item['patient_id']]); $client=$stmt->fetch();
-    $stmt=$pdo->prepare('SELECT hourly_rate_weekday,hourly_rate_special FROM carers WHERE id=?'); $stmt->execute([$item['carer_id']]); $carer=$stmt->fetch();
+    $stmt=$pdo->prepare('SELECT hourly_rate_weekday,hourly_rate_special FROM carers WHERE id=?'); $stmt->execute([$item['carer_id']]); $carer=$stmt->fetch()?:[];
     $special=$item['hourly_rate_special']??$carer['hourly_rate_special']??$item['hourly_rate'];
     if ($special==='') $special=$item['hourly_rate'];
     if (!is_numeric($special) || !is_finite((float)$special) || $special<0 || $special>10000) throw new InvalidArgumentException('Introduza uma tarifa de fins de semana e feriados válida.');
@@ -27,7 +27,7 @@ function planning_series(PDO $pdo,array $service): array
         }
     }
     if (!$ids) return [$service];
-    $stmt=$pdo->prepare('SELECT * FROM services WHERE id IN ('.implode(',',array_fill(0,count($ids),'?')).") AND status='SCHEDULED' AND patient_id=? AND carer_id=? AND substr(starts_at,12)=? AND substr(ends_at,12)=? ORDER BY id");
+    $stmt=$pdo->prepare('SELECT * FROM services WHERE id IN ('.implode(',',array_fill(0,count($ids),'?')).") AND status='SCHEDULED' AND patient_id=? AND carer_id IS ? AND substr(starts_at,12)=? AND substr(ends_at,12)=? ORDER BY id");
     $stmt->execute([...$ids,$service['patient_id'],$service['carer_id'],substr($service['starts_at'],11),substr($service['ends_at'],11)]);
     return $stmt->fetchAll();
 }
@@ -101,8 +101,10 @@ function planning_month(PDO $pdo,array $data): array
     foreach ($rows as $row) {
         if (!isset($active[$row['patient_id']])) { $statusOf->execute([$row['patient_id']]); $active[$row['patient_id']]=patient_is_active($statusOf->fetchColumn()?:''); }
         if (!$active[$row['patient_id']]) continue; // Inactive clients are not copied to the next month.
-        if (!isset($carerActive[$row['carer_id']])) { $carerOf->execute([$row['carer_id']]); $carerActive[$row['carer_id']]=carer_is_active($carerOf->fetch()?:[]); }
-        if (!$carerActive[$row['carer_id']]) continue; // Nor are inactive carers.
+        if ($row['carer_id']!==null) { // Services still without a carer are copied as they are.
+            if (!isset($carerActive[$row['carer_id']])) { $carerOf->execute([$row['carer_id']]); $carerActive[$row['carer_id']]=carer_is_active($carerOf->fetch()?:[]); }
+            if (!$carerActive[$row['carer_id']]) continue; // Nor are inactive carers.
+        }
         $start=scheduling_local_time($row['starts_at']); $end=scheduling_local_time($row['ends_at']);
         $ordinal=intdiv((int)$start->format('j')-1,7);
         $offset=((int)$start->format('N')-(int)$next->format('N')+7)%7+7*$ordinal;
@@ -124,7 +126,7 @@ function planning_month(PDO $pdo,array $data): array
 function planning_shared_visits(PDO $pdo, array $plan, array $conflicts): array
 {
     $lookup = $pdo->prepare("SELECT s.id, s.starts_at, s.ends_at, c.name FROM services s
-        JOIN carers c ON c.id=s.carer_id WHERE s.patient_id=? AND s.carer_id!=?
+        JOIN carers c ON c.id=s.carer_id WHERE s.patient_id=? AND s.carer_id IS NOT ?
         AND s.status!='CANCELLED' AND s.starts_at<? AND s.ends_at>? ORDER BY s.id");
     $visits = [];
     $moving = [];

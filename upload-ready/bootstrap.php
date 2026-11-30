@@ -128,7 +128,7 @@ function migrate(PDO $pdo): void
         CREATE TABLE IF NOT EXISTS services (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             patient_id INTEGER NOT NULL,
-            carer_id INTEGER NOT NULL,
+            carer_id INTEGER NULL,
             starts_at TEXT NOT NULL,
             ends_at TEXT NOT NULL,
             hourly_rate REAL NOT NULL,

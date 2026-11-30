@@ -216,3 +216,8 @@
 #scales-desktop-calendar[data-period="month"] .unscheduled-alert{justify-content:center;padding:3px}
 @keyframes unscheduled-blink{0%,100%{opacity:1}50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.unscheduled-alert{animation:none}}
+/* Scheduled service still without a carer: same blinking red as "Cuidadora não agendada". */
+.planning-workspace .patient-calendar .service-chip.no-carer{--chip-color:#d14343;display:flex;flex-direction:row;align-items:center;gap:4px;border:1px solid #d14343;background:#fdeaea;color:#a51d1d;animation:unscheduled-blink 1.2s ease-in-out infinite}
+.planning-workspace .patient-calendar .service-chip.no-carer svg{width:13px;height:13px;flex:none}
+.planning-workspace .patient-calendar .service-chip.no-carer:hover,.planning-workspace .patient-calendar .service-chip.no-carer:focus-visible{animation:none;background:#f8d4d4}
+@media (prefers-reduced-motion:reduce){.planning-workspace .patient-calendar .service-chip.no-carer{animation:none}}
