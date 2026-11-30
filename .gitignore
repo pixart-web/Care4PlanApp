@@ -22,3 +22,4 @@ yarn-error.log
 /Care4All-atualizacao-*.zip
 /Care4All-atualizacao-*/
 /upload-ready/data/backups/
+.DS_Store
